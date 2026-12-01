@@ -202,7 +202,7 @@ errors are around 26% and 12%, ours around 3%
 - [docs/charset.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/charset.md): the 120-char charset and the logical-order rule
 - [docs/techniques.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/techniques.md): split-ONNX host loop, CTC against attention, sliding window, the cascade
 - [docs/FINDINGS.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/FINDINGS.md): what we learned, including what didn't work
-- [eval/EVAL_RESULTS.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/eval/EVAL_RESULTS.md) and [eval/run_eval.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/eval/run_eval.md): the benchmark and how to reproduce it
+- [eval/EVAL_RESULTS.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/eval/EVAL_RESULTS.md) and [eval/run_eval.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/eval/run_eval.md): the benchmark results and how the numbers were produced (the scripts and real test data are not published)
 
 ## Used by
 
