@@ -1,103 +1,27 @@
 # paddleocr-hebrew
 
-**Built by [Rivok Labs](https://rivoklabs.com)** — **[Article and benchmarks](https://rivoklabs.com/research/hebrew-ocr)** · [Hebrew OCR benchmark: 11 free engines compared](https://rivoklabs.com/research/hebrew-ocr-benchmark?ref=github) · [ronen@rivoklabs.com](mailto:ronen@rivoklabs.com)
-
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22163990.svg)](https://doi.org/10.5281/zenodo.22163990)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/LICENSE)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RivoksLab/paddleocr-hebrew/blob/main/examples/colab_quickstart.ipynb)
 
-Production-grade **Hebrew OCR** built on PaddleOCR — a family of finetuned
-recognizers (CTC + attention) plus a runnable page pipeline. Strong on the two
-things generic OCR gets wrong for Hebrew: **real-world documents** (menus,
-receipts, invoices, scans) and **bilingual Hebrew+Latin/digit lines**.
+paddleocr-hebrew reads Hebrew text from scanned pages, photos and PDFs. It was made for
+the documents people actually deal with, such as receipts, menus, invoices and forms,
+and for lines that mix Hebrew with English words and numbers.
 
-The flagship recognizer reads long Hebrew lines *single-pass* (71–80 char lines
-at **0.49% CER**) and embedded Latin/number runs inside RTL Hebrew that a plain
-CTC model silently drops.
+It is for developers who need Hebrew text out of documents in their own software. It runs
+on ONNX Runtime alone (CPU, CUDA or Jetson, no PaddlePaddle needed), and the code and
+models are Apache-2.0, so you can use it in commercial work.
 
-Every model here is a **finetune of a PaddleOCR model** (PaddleOCR v3.7.0,
-Apache-2.0) and is released under the same licence — see [NOTICE](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/NOTICE) and the
-lineage column in [Models](#models) below. All reported CER figures are
-**in-house evaluation on our own test sets**: measured, but vendor-reported and
-not independently verified ([eval/EVAL_RESULTS.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/eval/EVAL_RESULTS.md)).
+On 71 real Hebrew pages from our own test set, the default pipeline made about half the
+character errors of Tesseract: 7.56% against 14.20%. These are our own measurements, not
+independently verified ([full results](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/RESULTS.md)).
 
-> **Note on scope.** The Paddle training weights (`.pdparams`) and training
-> configs are **not** published — this is a release of inference-ready ONNX
-> models, not a reproducible training pipeline. See
-> [Fine-tuning & collaboration](#fine-tuning--collaboration).
+## Try it
 
----
+Nothing to install: the [Colab notebook](https://colab.research.google.com/github/RivoksLab/paddleocr-hebrew/blob/main/examples/colab_quickstart.ipynb)
+runs the whole pipeline on a free CPU runtime. Read the sample page, then upload your own.
 
-## ⚠️ Read this first — Hebrew is RTL, output is LOGICAL order
-
-Every label and every model output in this project is **logical Unicode order**
-(the first character you read is the first character in the string). This is
-correct and what you want for storing, searching, scoring, and training.
-
-**Only call `python-bidi`'s `get_display()` at the moment you render** to a
-terminal, PDF, or GUI. If you apply `get_display()` before storing or comparing,
-you silently corrupt your text and every downstream CER looks broken. This is the
-#1 way people get garbage out of Hebrew OCR. See [docs/charset.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/charset.md).
-
-```python
-from bidi.algorithm import get_display
-print(get_display(line["text"]))   # display ONLY — never before storage/scoring
-```
-
-## ⚠️ Also read this — these models do not read niqqud
-
-The 120-character charset contains **no niqqud (vowel points) and no te'amim
-(cantillation marks)**. The models never emit them. Feed a vocalised page in and
-you get the consonantal text back — the marks are dropped, silently.
-
-That is a deliberate scope choice, not a bug, but it rules out some real use
-cases. If you are digitising **liturgical, Biblical, poetic or children's
-material**, or **Yiddish and Ladino** (which use Hebrew script with different
-orthographic conventions), these models will not give you what you need as-is.
-
-It also means **you cannot score them against vocalised ground truth** without
-stripping marks from both sides first — otherwise you are measuring a charset
-mismatch, not recognition. To calibrate: on the Hebrew-script split of
-[GlotOCR-bench](https://github.com/cisnlp/GlotOCR-bench), 41 of 100 samples carry
-marks we cannot emit, so a *flawless* recogniser would still score 12.4% CER
-there — 38.9% on the Biblical Hebrew subset alone.
-
-Unvocalised Hebrew — which is the overwhelming majority of modern documents,
-signage, receipts, invoices, forms and press — is unaffected.
-
-See [docs/charset.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/charset.md) for the full charset and the
-normalisation rules.
-
-## ⚠️ And this — document typography only, not display faces
-
-These models are trained on **document type**: receipts, menus, invoices, forms,
-scans, print. They do not generalise to decorative or display faces — striped and
-hatched fills, hollow outlines, heavy poster type.
-
-Measured, on the Hebrew-script split of
-[GlotOCR-bench](https://github.com/cisnlp/GlotOCR-bench), which renders every
-sample in a randomly chosen Google Font: the error distribution is bimodal.
-78 of 100 samples land at a median 5.3% CER; the other 22 fail outright (>50%
-CER), and every one of those is a decorative face. Failure rate is flat across
-languages, so it is font-driven, not script-driven.
-
-Two consequences worth planning around:
-
-- **Signage, packaging, posters and logos are out of scope.** Use a
-  general-purpose OCR or a VLM for those.
-- **Failure is loud, not quiet.** On a face it cannot read, the recogniser emits
-  confident garbage — sometimes Latin characters from Hebrew input — rather than
-  returning nothing. Check the script of your output if you feed it unknown
-  material.
-
----
-
-## Quickstart (2 minutes)
-
-**Nothing to install:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RivoksLab/paddleocr-hebrew/blob/main/examples/colab_quickstart.ipynb) runs the whole pipeline on a free
-Colab CPU runtime — read the sample page, then upload your own.
-
-From PyPI (Python 3.9 or later; developed and tested on 3.11):
+Or from PyPI (Python 3.9 or later; developed and tested on 3.11):
 
 ```bash
 pip install paddleocr-hebrew huggingface_hub
@@ -114,7 +38,40 @@ for line in ocr.read("page.png")["lines"]:     # image or PDF
     print(line["text"])                         # logical order (get_display() to show)
 ```
 
-From source, with the examples:
+Made by [Rivok Labs](https://rivoklabs.com/?ref=readme-paddleocr). How the models were built and how they score:
+[the Hebrew OCR article](https://rivoklabs.com/research/hebrew-ocr?ref=readme-paddleocr). How it compares with
+10 other free engines: [the Hebrew OCR benchmark](https://rivoklabs.com/research/hebrew-ocr-benchmark?ref=readme-paddleocr). Questions or a page it
+gets wrong: [ronen@rivoklabs.com](mailto:ronen@rivoklabs.com) or an issue on this repository.
+
+## Three things to know before you start
+
+**1. The text comes out in logical order.** The first character you read is the first
+character in the string. That is what you want for storing, searching and scoring. Only
+reorder it for display, at the moment you print it to a terminal, PDF or screen, with
+`get_display()` from the `python-bidi` package. Applying it earlier corrupts the text, and it is the most common way people get
+garbage out of Hebrew OCR. More in [docs/charset.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/charset.md).
+
+```python
+from bidi.algorithm import get_display
+print(get_display(line["text"]))   # display ONLY — never before storage/scoring
+```
+
+**2. It does not read niqqud.** The 120-character charset has no vowel points and no
+cantillation marks, so a vocalised page comes back as consonantal text with the marks
+silently dropped. That is a deliberate choice. Most modern documents (forms, receipts,
+invoices, signs, the press) are unaffected, but it rules out liturgical, Biblical, poetic
+and children's material, and Yiddish and Ladino. If you score it against vocalised ground
+truth, strip the marks on both sides first, or you measure the charset rather than the
+reading. Numbers in [RESULTS.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/RESULTS.md#niqqud-and-decorative-fonts).
+
+**3. It reads document type, not decorative fonts.** The models were trained on receipts,
+menus, invoices, forms, scans and print. Signs, packaging, posters and logos with striped,
+hollow or heavy display faces are out of scope; use a general-purpose OCR or a VLM for
+those. On a face it cannot read, it does not go quiet: it returns confident garbage,
+sometimes Latin letters from Hebrew input, so check the script of the output if you feed
+it unknown material.
+
+## Install from source
 
 ```bash
 git clone https://github.com/RivoksLab/paddleocr-hebrew
@@ -134,19 +91,17 @@ for line in result["lines"]:
     print(line["text"])                # logical order (get_display() to show)
 ```
 
-- **GPU** (CUDA / Jetson): `pip install onnxruntime-gpu` instead of `onnxruntime`.
-- On **Jetson JetPack 6**, run inside a CUDA Docker container — bare-metal
-  onnxruntime falls back to CPU. (PaddlePaddle has no aarch64 wheel; everything
-  here runs on onnxruntime alone, no Paddle at inference.)
+- GPU (CUDA or Jetson): `pip install onnxruntime-gpu` instead of `onnxruntime`.
+- On Jetson JetPack 6, run inside a CUDA Docker container; bare-metal onnxruntime falls
+  back to CPU. PaddlePaddle has no aarch64 wheel, and nothing here needs it.
 
-Models are hosted on the **Hugging Face Hub**:
-[Rivok/paddleocr-hebrew](https://huggingface.co/Rivok/paddleocr-hebrew)
-(~370 MB, ONNX + per-model cards + md5sums). The small detectors and the mobile
-rec also ship in this repo under [`models/`](https://github.com/RivoksLab/paddleocr-hebrew/tree/main/models/) for a zero-download start.
+The models are on the Hugging Face Hub at
+[Rivok/paddleocr-hebrew](https://huggingface.co/Rivok/paddleocr-hebrew) (~370 MB, ONNX,
+with a card and md5sums per model). The small detectors and the mobile recognizer also
+ship in this repository under [`models/`](https://github.com/RivoksLab/paddleocr-hebrew/tree/main/models/),
+so you can start without a download.
 
----
-
-## The pipeline
+## How it works
 
 ```
 image / PDF page
@@ -160,12 +115,16 @@ image / PDF page
    → {lines, words, meta}   (logical Unicode order)
 ```
 
-This **word-DET + single-pass** design beats line-level detection on Hebrew
-pages (see benchmark). The recognizer is in
-[`paddleocr_hebrew/plan_e_rec.py`](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/paddleocr_hebrew/plan_e_rec.py); the orchestrator in
-[`paddleocr_hebrew/pipeline.py`](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/paddleocr_hebrew/pipeline.py).
+A fast reader (CTC) handles every crop. When a crop has English or digits inside the
+Hebrew, or the fast reader is unsure, a slower attention reader (NRTR) reads it again.
+The fast reader on its own tends to drop English and number runs inside right-to-left
+Hebrew; the attention reader keeps them. This gets close to the slower reader's quality
+at nearly the fast reader's speed. The recognizer is in
+[`plan_e_rec.py`](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/paddleocr_hebrew/plan_e_rec.py),
+the page pipeline in
+[`pipeline.py`](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/paddleocr_hebrew/pipeline.py).
 
-### Two pipelines (same code + recognizer, different detector)
+### Word or line detector
 
 ```python
 ocr = HebrewOCR.word(models_dir)   # default, flagship
@@ -174,31 +133,29 @@ ocr = HebrewOCR.line(models_dir)   # line detector
 
 | pipeline | page-CER | s/page (Jetson) | use it when |
 |---|---:|---:|---|
-| **`word`** (default) | **7.56%** | **4.95** | almost always — faster **and** more accurate |
-| `line` | 10.36% | 6.33 | degraded scans / dense hard layouts where word boxes over-fragment |
+| `word` (default) | 7.56% | 4.95 | almost always: faster and more accurate |
+| `line` | 10.36% | 6.33 | degraded scans, or dense hard layouts where word boxes break up |
 
-`line` is **not** faster (fewer rec calls, but each is a wide line crop; the word
-detector's forward pass is also cheaper). Its edge is robustness on hard layouts —
-and, because the recognizer reads a whole line's BiDi in one pass, it keeps
-mixed Hebrew+Latin word order without post-hoc reordering. `quickstart.py`
-takes `--pipeline word|line`.
+`line` is not faster: it makes fewer recognizer calls, but each one is a wide line crop.
+Its strength is robustness on hard layouts, and because it reads a whole line at once, it
+keeps mixed Hebrew and English word order without reordering afterwards.
+`quickstart.py` takes `--pipeline word|line`.
 
-**Long lines (since 0.1.2).** NRTR was trained on lines of up to 80 characters and
-loses its place on longer ones: it skips or repeats a stretch. When a crop going to
-NRTR has a CTC reading of 80 characters or more, the recognizer now cuts it at the
-emptiest column near its middle, reads each half, and joins the two in reading
-order. On 1,861 real line crops (production cascade, all lengths) CER went from
-8.17% to 7.27%; 109 crops were cut. Word crops are never that long, so `word`
-output does not change. To turn it off: `HebrewOCR.line(models_dir, split_long=0)`.
+Long lines (since 0.1.2): NRTR was trained on lines of up to 80 characters and loses its
+place on longer ones. The recognizer now cuts such crops at the emptiest column near the
+middle, reads both halves and joins them. This only affects `line`; word crops are never
+that long. To turn it off: `HebrewOCR.line(models_dir, split_long=0)`.
 
----
+How the decoder runs on ONNX alone (exporting the attention loop as two graphs and driving
+it from Python) is written up in
+[docs/techniques.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/techniques.md).
 
 ## Models
 
 All recognizers share one byte-identical 120-char charset
-([`models/charset_v2f.txt`](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/models/charset_v2f.txt)). Split-ONNX pairs
-(encoder + decstep) are one logical model — the attention decode loop runs on the
-host (see [docs/techniques.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/techniques.md)).
+([`models/charset_v2f.txt`](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/models/charset_v2f.txt)).
+Split-ONNX pairs (encoder + decstep) are one logical model; the attention decode loop runs
+on the host.
 
 | model | role | arch | finetuned from | format / size |
 |---|---|---|---|---|
@@ -210,118 +167,81 @@ host (see [docs/techniques.md](https://github.com/RivoksLab/paddleocr-hebrew/blo
 | word-det | **word detector** (flagship) | mobile DBNet PPLCNetV3 | PP-OCR mobile DBNet | `det.onnx` 4.6 MB |
 | line-det | line detector (situational) | mobile DBNet PPLCNetV3 | PP-OCR mobile DBNet | `det.onnx` 4.6 MB |
 
-Which recognizer? **server-svtrv2** for the best quality on long + bilingual
-lines. **light-svtrv2small** for a small NRTR model on x86-CPU / edge.
-**mobile-word** (7.4 MB) for the smallest word-level footprint. server-v5/v6 are
-CTC word-level alternatives (note: v6 **cannot** do sliding-window long lines —
-SVTRv2 is the long-line tool). Per-model details + numbers in each
-`MODEL_CARD.md`.
+Which recognizer? server-svtrv2 for the best quality on long and bilingual lines.
+light-svtrv2small for a small NRTR model on x86 CPU or edge devices. mobile-word (7.4 MB)
+for the smallest word-level footprint. server-v5 and server-v6 are CTC word-level
+alternatives (v6 cannot read long lines with a sliding window; use SVTRv2 for that).
+Details and numbers per model are in each `MODEL_CARD.md`.
 
-**Smaller CTC option:** `server-svtrv2/ctc.int8.onnx` (20 MB) is an INT8-quantized copy of
-the CTC head, a quarter of the size with practically the same accuracy (within 0.2 CER points of
-`ctc.onnx` on every slice of 1,861 real line crops; 10.39% vs 10.42% overall). It is a drop-in replacement:
+A smaller CTC file: `server-svtrv2/ctc.int8.onnx` (20 MB) is an INT8 copy of the CTC head,
+a quarter of the size with practically the same accuracy. It is a drop-in replacement:
 `HebrewOCR(models_dir, ctc="server-svtrv2/ctc.int8.onnx")`.
 
----
+Every model is a fine-tune of a PaddleOCR model (PaddleOCR v3.7.0, Apache-2.0), released
+under the same licence; see [NOTICE](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/NOTICE).
+The release is the inference-ready ONNX models. The Paddle training weights (`.pdparams`)
+and training configs are not published, so this is not a reproducible training pipeline.
 
-## Benchmark (headline)
+## Results
 
-Full tables + methodology + caveats in [eval/EVAL_RESULTS.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/eval/EVAL_RESULTS.md).
+In short, from our own test sets (all numbers and caveats in
+[RESULTS.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/RESULTS.md) and
+[eval/EVAL_RESULTS.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/eval/EVAL_RESULTS.md)):
 
-**Clean rendered pure-Hebrew** (public-domain text, perfect GT), micro-CER:
+- Real pages (71): 7.56% character errors, against 14.20% for Tesseract.
+- Real lines mixing Hebrew with English or digits (233 crops): 2.33%, against 16.14% for
+  Tesseract, about 7 times fewer errors.
+- Clean rendered Hebrew text: Tesseract is already good here (1.34%); our attention reader gets 0.35%.
 
-| Tesseract | SVTRv2 CTC | cascade | SVTRv2 NRTR |
-|---:|---:|---:|---:|
-| 1.34% | 0.98% | 0.76% | **0.35%** |
-
-**Real bilingual heb+lat** (n=233 real crops), micro-CER: Tesseract **16.14%**
-vs our cascade/NRTR **2.33%** (~7× better).
-
-**Page-level** (71-page GCV-anchored, SVTRv2 cascade held constant), micro-CER:
-
-| word-DET + SVTRv2 | Hebrew line-DET + SVTRv2 | Tesseract |
-|---:|---:|---:|
-| **7.56%** | 10.36% | 14.20% |
-
-Tesseract narrowly wins *clean academic* Hebrew but loses badly on real domains
-(thermal 26% vs ~3%, menus 12% vs ~3%). Cross-domain robustness is the edge — see
-[docs/FINDINGS.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/FINDINGS.md).
-
----
-
-## What's novel here
-
-Two techniques we think are worth reusing (writeup in
-[docs/techniques.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/techniques.md)):
-
-1. **Attention decoder on ONNX-only edge via a host-driven split-ONNX loop.**
-   A full NRTR decode loop won't export to ONNX (control flow) and Paddle won't
-   run on Jetson. Export encoder + one-decode-step as two control-flow-free graphs
-   and drive the greedy loop in numpy — reproduces paddle output exactly, runs on
-   onnxruntime everywhere.
-2. **CTC vs attention on bidirectional script.** A monotonic CTC head *deletes*
-   Latin/digit runs embedded in RTL Hebrew (heb+lat 12.6% CER); an attention head
-   on the same backbone reads them (2.3%). The script-gated cascade gets NRTR
-   quality at ~CTC speed.
-
----
+Where it helps most is messy real documents. On thermal receipts and menus, Tesseract's
+errors are around 26% and 12%, ours around 3%
+([docs/FINDINGS.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/FINDINGS.md)).
 
 ## Documentation
 
-- [docs/charset.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/charset.md) — the 120-char charset + the RTL logical-order rule
-- [docs/techniques.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/techniques.md) — split-ONNX host loop, CTC-vs-attention, sliding-window, the cascade
-- [docs/FINDINGS.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/FINDINGS.md) — what we learned (including the negative results)
-- [eval/EVAL_RESULTS.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/eval/EVAL_RESULTS.md) · [eval/run_eval.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/eval/run_eval.md) — benchmark + how to reproduce
+- [docs/charset.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/charset.md): the 120-char charset and the logical-order rule
+- [docs/techniques.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/techniques.md): split-ONNX host loop, CTC against attention, sliding window, the cascade
+- [docs/FINDINGS.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/FINDINGS.md): what we learned, including what didn't work
+- [eval/EVAL_RESULTS.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/eval/EVAL_RESULTS.md) and [eval/run_eval.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/eval/run_eval.md): the benchmark and how to reproduce it
 
 ## Used by
 
-- [**docling-hebrew-ocr**](https://github.com/RivoksLab/docling-hebrew-ocr) (ours): a Hebrew
+- [docling-hebrew-ocr](https://github.com/RivoksLab/docling-hebrew-ocr) (ours): a Hebrew
   OCR engine for [Docling](https://github.com/docling-project/docling), for scanned Hebrew
   documents and PDFs with a broken Hebrew text layer. `pip install docling-hebrew-ocr`.
-- [**ocrmypdf-hebrew**](https://github.com/RivoksLab/ocrmypdf-hebrew) (ours): an
+- [ocrmypdf-hebrew](https://github.com/RivoksLab/ocrmypdf-hebrew) (ours): an
   [OCRmyPDF](https://github.com/ocrmypdf/OCRmyPDF) plugin. With `-l heb`, OCRmyPDF reads scanned
   PDFs with these models in place of Tesseract and adds a searchable Hebrew text layer.
   `pip install ocrmypdf-hebrew`.
-- [**HebrewOcrNet**](https://github.com/StasEdward/HebrewOcrNet) by Edward Stas: a C#/.NET
+- [HebrewOcrNet](https://github.com/StasEdward/HebrewOcrNet) by Edward Stas: a C#/.NET
   port of the word pipeline on ONNX Runtime and SkiaSharp, with no Python, on NuGet as
   `HebrewOcrNet`. It reads the Hebrew documents in [Domeniq](https://www.domeniq.app), a
   household paperwork ledger that runs at home.
+- [LumineCapture](https://github.com/Netflate/LumineCapture) by Netflate: a fast, lightweight
+  Wayland screenshot tool. Since v0.5.0 (28 Nov 2026) it reads Hebrew with these models.
 
 Using paddleocr-hebrew in a project or product? We'd love to hear about it:
 [ronen@rivoklabs.com](mailto:ronen@rivoklabs.com), or open an issue, and we'll add it here.
 
-## Fine-tuning & collaboration
+## Fine-tuning and collaboration
 
-The models are released as **ONNX** — inference-ready and portable (CPU, CUDA,
-Jetson) from one set of files. ONNX is not a compromise here: on CPU it runs
-~7× faster than native PaddlePaddle, on Jetson it's the only thing that runs
-(no Paddle aarch64 wheel), and for TensorRT speed on GPU you can point
-onnxruntime's TensorRT execution provider at these same `.onnx` files — no
-extra artifacts needed.
+ONNX is all you need to run the models, and it is not a compromise: on CPU it runs about
+7 times faster than native PaddlePaddle, on Jetson it is the only option, and for TensorRT
+speed you can point onnxruntime's TensorRT execution provider at the same `.onnx` files.
 
-The Paddle training weights (`.pdparams`) and training configs are **not
-published** — ONNX is all you need to run the models. If you want to **fine-tune
-on your own Hebrew data, adapt the charset, or collaborate**, please open an
-issue / discussion on this repo or reach out: **ronen@rivoklabs.com**. Happy to
-help and to grow this together.
+If you want to fine-tune on your own Hebrew data, adapt the charset or work with us, open
+an issue or a discussion here, or write to [ronen@rivoklabs.com](mailto:ronen@rivoklabs.com).
+We're happy to help.
 
 ## About Rivok Labs
 
-[**Rivok Labs**](https://rivoklabs.com) builds computational intelligence and automation
-tools, with a particular focus on Hebrew and other right-to-left languages that
-mainstream tooling handles badly.
-
+[Rivok Labs](https://rivoklabs.com/?ref=readme-paddleocr) builds computational intelligence and automation tools,
+with a focus on Hebrew and other right-to-left languages that mainstream tools handle badly.
 We released this because there was no open-source Hebrew OCR with a commercial-friendly
 licence that held up on real documents. If it is useful to you, or if it fails on your
 documents, we would like to hear about it.
 
-- **Web:** [rivoklabs.com](https://rivoklabs.com)
-- **Contact:** [ronen@rivoklabs.com](mailto:ronen@rivoklabs.com)
-- **Issues and discussions:** on this repository
-
 ## Citing this work
-
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22163990.svg)](https://doi.org/10.5281/zenodo.22163990)
 
 ```bibtex
 @software{rivoklabs_paddleocr_hebrew,
@@ -340,7 +260,7 @@ That DOI always resolves to the latest release. To cite this exact version, use
 
 ## License
 
-Apache-2.0 (code and model weights). The recognizers are finetuned from
-PaddleOCR models (also Apache-2.0); see [NOTICE](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/NOTICE). See [LICENSE](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/LICENSE).
-
-If you use it, a credit or a link back to this repository is appreciated.
+Apache-2.0 (code and model weights). The recognizers are fine-tuned from PaddleOCR models
+(also Apache-2.0); see [NOTICE](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/NOTICE)
+and [LICENSE](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/LICENSE). If you use
+it, a credit or a link back to this repository is appreciated.
