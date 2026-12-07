@@ -121,5 +121,36 @@ class EmptyCtcGuard(unittest.TestCase):
         self.assertEqual(s.rec_crops([crop(True)], mode="nrtr"), ["Children's Nationwide"])
 
 
+class SplitTallLines(unittest.TestCase):
+    @staticmethod
+    def page(touch):
+        """Two lines of 'words' (10 px tall, 6 px apart); `touch` adds an ascender joining them."""
+        m = np.zeros((60, 200), np.uint8)
+        for y in (10, 26):
+            for x in range(10, 190, 30):
+                m[y:y + 10, x:x + 24] = 255
+        if touch:
+            m[20:26, 50:52] = 255
+        return m
+
+    def blobs(self, m):
+        from paddleocr_hebrew.layout import raw_boxes
+        return raw_boxes(m)
+
+    def test_touching_lines_are_cut(self):
+        from paddleocr_hebrew.detect import dilate_mask, split_tall_lines
+        m = self.page(touch=True)
+        d = dilate_mask(m, 12, 1)
+        self.assertEqual(len(self.blobs(d)), 1)
+        self.assertEqual(len(self.blobs(split_tall_lines(d, m))), 2)
+
+    def test_single_line_untouched(self):
+        from paddleocr_hebrew.detect import dilate_mask, split_tall_lines
+        m = self.page(touch=False)
+        m[26:] = 0
+        d = dilate_mask(m, 12, 1)
+        self.assertTrue(np.array_equal(split_tall_lines(d, m), d))
+
+
 if __name__ == "__main__":
     unittest.main()

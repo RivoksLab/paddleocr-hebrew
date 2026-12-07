@@ -25,6 +25,31 @@ def raw_boxes(mask, min_area=3):
     return np.array(out, dtype=np.int32).reshape(-1, 4)
 
 
+def word_height(boxes):
+    """Median height of word-shaped boxes (w >= 1.5h; dots, leaders and single letters would pull it
+    down), or of all boxes when fewer than 5 are word-shaped. 0 for no boxes."""
+    if len(boxes) == 0:
+        return 0.0
+    hs = boxes[:, 3] - boxes[:, 1]
+    wordlike = hs[(boxes[:, 2] - boxes[:, 0]) >= 1.5 * hs]
+    return float(np.median(wordlike if len(wordlike) >= 5 else hs))
+
+
+def _ink_share(ink, b, xa, xc):
+    """Median over the text lines of boxes b (bands of overlapping y-spans) of the share of the
+    columns xa..xc that hold any ink in that line."""
+    if xc <= xa:
+        return 0.0
+    bands = []
+    for y1, y2 in sorted(set(map(tuple, b[:, [1, 3]].tolist()))):
+        if bands and y1 <= bands[-1][1]:
+            bands[-1][1] = max(bands[-1][1], y2)
+        else:
+            bands.append([y1, y2])
+    shares = [ink[y1:y2, xa:xc].any(axis=0).mean() for y1, y2 in bands if y2 > y1]
+    return float(np.median(shares)) if shares else 0.0
+
+
 def _gaps(lo, hi, spans, min_gap):
     """Empty stretches inside [lo, hi] between the covered spans, at least min_gap long
     (margins before the first and after the last span are not gaps)."""
@@ -48,7 +73,7 @@ def _low_runs(cov, limit, min_len):
 
 
 def xy_cut(boxes, width, height, v_gap=1.2, v_cover=0.05, h_gap=1.5, min_rows=10, min_boxes=6,
-           min_col=8):
+           min_col=8, ink=None, max_ink=0.3):
     """Split a page into blocks in reading order (right-to-left columns, top-to-bottom bands).
 
     boxes: (N, 4) raw word boxes at detector scale. Returns a list of region rectangles
@@ -63,12 +88,16 @@ def xy_cut(boxes, width, height, v_gap=1.2, v_cover=0.05, h_gap=1.5, min_rows=10
     horizontal cuts. Without a gutter, the region is cut at horizontal gaps of at least `h_gap`.
     The word height is the median over word-shaped boxes (dotted leaders would pull it down).
     Boxes much taller than a word (rules, pictures) and specks are left out of the measurements.
+    ink: optional boolean page image at detector scale (dark pixels). When given, a gutter is
+    refused if, over the region's text lines, the median share of the gutter's width holding ink
+    is at least `max_ink`: the detector finds no boxes for a table of contents' dotted leaders, so
+    the gap between an entry and its page number looks empty, but the image is not. A blank
+    gutter or one with a thin rule stays well below (measured 0.00-0.20; leaders 0.33-0.73).
     """
     if len(boxes) == 0:
         return [(0, 0, width, height)]
     hs = boxes[:, 3] - boxes[:, 1]
-    wordlike = hs[(boxes[:, 2] - boxes[:, 0]) >= 1.5 * hs]     # not dots, leaders' dots, letters
-    med = float(np.median(wordlike if len(wordlike) >= 5 else hs)) or 1.0
+    med = word_height(boxes) or 1.0
     solid = boxes[(hs >= 0.4 * med) & (hs <= 4 * med)]
     if len(solid) == 0:
         return [(0, 0, width, height)]
@@ -98,6 +127,8 @@ def xy_cut(boxes, width, height, v_gap=1.2, v_cover=0.05, h_gap=1.5, min_rows=10
         span = b[:, 3].max() - b[:, 1].min()
         for a, c in sorted(_low_runs(cov, v_cover * span, v_gap * med), key=lambda g: g[0] - g[1]):
             x = x0 + (a + c) // 2
+            if ink is not None and _ink_share(ink, b, x0 + a, x0 + c) >= max_ink:
+                continue
             if tall_enough(inside((r[0], r[1], x, r[3]))) and tall_enough(inside((x, r[1], r[2], r[3]))):
                 return x, x0 + a, x0 + c
         return None

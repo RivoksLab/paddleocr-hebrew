@@ -23,8 +23,8 @@ import os
 import cv2
 import numpy as np
 
-from .detect import boxes_from_mask, crop_bbox, det_prob_map, dilate_mask
-from .layout import is_upside_down, raw_boxes, xy_cut
+from .detect import boxes_from_mask, crop_bbox, det_prob_map, dilate_mask, split_tall_lines
+from .layout import is_upside_down, raw_boxes, word_height, xy_cut
 from .heb_postprocess import cluster_rows, fix_geresh_yod_text, order_row, row_directions, post_process
 from .plan_e_rec import PlanECascade, default_providers
 
@@ -50,6 +50,32 @@ def render_page(path, dpi=150, page=1):
             raise RuntimeError(f"Cannot open image: {path}")
         return img
     raise RuntimeError(f"Unsupported input: {path}")
+
+
+def _region_masks(mask, regions, pad_w=0, pad_h=0):
+    """Yield (region index, mask of that region's blobs, (x, y) offset of that mask).
+
+    Every blob of the detector mask goes whole to the region holding its bounding-box centre, so a
+    region border never cuts a word in two. Each mask is cropped to its blobs plus the padding the
+    dilation needs, and holds no pixels of other regions, so dilation cannot join blobs of
+    different regions.
+    """
+    if len(regions) == 1:
+        yield 0, mask, (0, 0)
+        return
+    H, W = mask.shape
+    n, lab, st, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    cx, cy = st[1:, 0] + st[1:, 2] / 2, st[1:, 1] + st[1:, 3] / 2
+    for ri, (x1, y1, x2, y2) in enumerate(regions):
+        sel = np.flatnonzero((cx >= x1) & (cx < x2) & (cy >= y1) & (cy < y2)) + 1
+        if not len(sel):
+            continue
+        bx1 = max(0, int(st[sel, 0].min()) - pad_w)
+        by1 = max(0, int(st[sel, 1].min()) - pad_h)
+        bx2 = min(W, int((st[sel, 0] + st[sel, 2]).max()) + pad_w)
+        by2 = min(H, int((st[sel, 1] + st[sel, 3]).max()) + pad_h)
+        sub = np.isin(lab[by1:by2, bx1:bx2], sel).astype(np.uint8) * 255
+        yield ri, sub, (bx1, by1)
 
 
 class HebrewOCR:
@@ -92,7 +118,7 @@ class HebrewOCR:
                  charset="charset_v2f.txt",
                  providers=None,
                  det_thresh=0.40, det_unclip=1.3, det_max_side=1280,
-                 dilate_w=0, dilate_h=0,
+                 dilate_w=0, dilate_h=0, dilate_scale=None, split_tall=0,
                  conf_threshold=0.50, split_long=80, nrtr_on_empty=False,
                  gershayim=True, geresh_yod=True,
                  columns=False, orientation=False, xy_cut_args=None):
@@ -113,6 +139,12 @@ class HebrewOCR:
         self.det_max_side = det_max_side
         self.dilate_w = dilate_w
         self.dilate_h = dilate_h
+        # dilate_scale=(kw, kh): line-mode dilation sized to the page's median word height (detector
+        # scale) instead of fixed pixels; overrides dilate_w/dilate_h. split_tall=r: in line mode, cut
+        # blobs taller than r word heights along their low-ink rows (detect.split_tall_lines).
+        # Both off by default (experimental, 7 Dec 2026).
+        self.dilate_scale = dilate_scale
+        self.split_tall = split_tall
         self.gershayim = gershayim
         self.geresh_yod = geresh_yod
         # columns: split the page into blocks (layout.xy_cut) and build lines inside each block;
@@ -121,6 +153,18 @@ class HebrewOCR:
         self.columns = columns
         self.orientation = orientation
         self.xy_cut_args = dict(xy_cut_args or {})
+        # ink_check: refuse column gutters full of ink (a table of contents' dotted leaders, which the
+        # detector does not box). Off by default until checked on held-out pages (7 Dec 2026).
+        self.ink_check = self.xy_cut_args.pop("ink_check", False)
+
+    def _ink(self, img_bgr, W, H):
+        """Dark pixels of the page at detector scale (Otsu), for the XY-cut's leader check; None
+        when xy_cut_args sets ink_check=False."""
+        if not self.ink_check:
+            return None
+        g = cv2.cvtColor(cv2.resize(img_bgr, (W, H), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
+        _, ink = cv2.threshold(g, 0, 1, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+        return ink.astype(bool)
 
     def read(self, path, *, page=1, dpi=150, rec_mode="cascade"):
         """Recognize one image or PDF page. Returns {lines, words, meta}."""
@@ -140,13 +184,21 @@ class HebrewOCR:
                 prob, scale = det_prob_map(img_bgr, self.det_sess, self.det_inp, self.det_max_side)
                 mask = (prob > self.det_thresh).astype(np.uint8) * 255
         H, W = mask.shape
-        regions = (xy_cut(raw_boxes(mask), W, H, **self.xy_cut_args) if self.columns
+        raw = raw_boxes(mask) if (self.columns or self.dilate_scale) else None
+        regions = (xy_cut(raw, W, H, ink=self._ink(img_bgr, W, H), **self.xy_cut_args) if self.columns
                    else [(0, 0, W, H)])
+        dw, dh = self.dilate_w, self.dilate_h
+        if self.dilate_scale:
+            med = word_height(raw)
+            dw = max(1, int(round(self.dilate_scale[0] * med))) if med else 0
+            dh = max(1, int(round(self.dilate_scale[1] * med))) if med else 0
 
         # boxes per region (dilation, if any, stays inside the region)
         crops, keep, region_of = [], [], []
-        for ri, (x1, y1, x2, y2) in enumerate(regions):
-            sub = dilate_mask(np.ascontiguousarray(mask[y1:y2, x1:x2]), self.dilate_w, self.dilate_h)
+        for ri, part, (x1, y1) in _region_masks(mask, regions, dw // 2 + 1, dh // 2 + 1):
+            sub = dilate_mask(part, dw, dh)
+            if self.split_tall and (dw > 0 or dh > 0):
+                sub = split_tall_lines(sub, part, self.split_tall)
             for bb in boxes_from_mask(sub, scale, self.det_unclip, offset=(x1, y1)):
                 c = crop_bbox(img_bgr, bb)
                 if c is not None:
@@ -192,5 +244,6 @@ class HebrewOCR:
                 "rec_mode": rec_mode,
                 "n_blocks": len(regions),
                 "rotated_180": rotated,
+                "dilate": [dw, dh],
             },
         }
