@@ -99,6 +99,43 @@ def dilate_mask(mask, dilate_w=0, dilate_h=0):
     return mask
 
 
+def split_tall_lines(dilated, mask, ratio=1.6, low=0.15):
+    """Cut merged lines apart in a dilated (line-mode) mask.
+
+    On tightly set pages the word blobs of two neighbouring lines touch (an ascender, a dot), and
+    the dilated blob then covers both lines, which the recogniser reads as garbage. For every blob
+    of `dilated` taller than `ratio` times the median height of the undilated word blobs inside it,
+    the rows where those words' ink is at most `low` of the busiest row are found, and the blob is
+    cut along the middle of each such run (runs touching the blob's top or bottom are ignored).
+    Returns a new mask; blobs of normal height are untouched.
+    """
+    out = dilated.copy()
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(dilated, connectivity=8)
+    for i in range(1, n):
+        x, y, w, h = stats[i, :4]
+        if h < 8:
+            continue
+        comp = lab[y:y + h, x:x + w] == i
+        raw = ((mask[y:y + h, x:x + w] > 0) & comp).astype(np.uint8)
+        k, _, rs, _ = cv2.connectedComponentsWithStats(raw, connectivity=8)
+        if k < 3:
+            continue
+        ws, hs = rs[1:, 2], rs[1:, 3]
+        wordlike = hs[ws >= 1.5 * hs]
+        mh = float(np.median(wordlike if len(wordlike) >= 2 else hs))
+        if h <= ratio * mh:
+            continue
+        prof = raw.sum(axis=1).astype(np.float32)
+        isl = np.concatenate([[False], prof <= low * prof.max(), [False]])
+        d = np.diff(isl.astype(np.int8))
+        for a, b in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)):
+            if a == 0 or b == h:
+                continue
+            r = (a + b) // 2
+            out[y + r, x:x + w][comp[r]] = 0
+    return out
+
+
 def detect_words(img_bgr, det_sess, det_inp, thresh=0.40, unclip_ratio=1.3,
                  min_area=3, min_wh=6, max_side=960, dilate_w=0, dilate_h=0):
     """Return a list of (x1, y1, x2, y2) boxes in original image coordinates.

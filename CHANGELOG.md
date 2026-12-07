@@ -13,6 +13,17 @@
   Line-mode dilation (`dilate_w`/`dilate_h`) stays inside a block.
 - **`orientation=True` (off by default):** a page whose words read with clearly higher CTC
   confidence turned 180 degrees is turned before reading (`layout.is_upside_down`).
+- **Fix (columns):** a block border no longer cuts a word in two. Each detector blob now goes whole to
+  the block holding its centre (`pipeline._region_masks`). Before, the mask was cropped per block,
+  which split words on dense layouts such as invoices.
+- **`dilate_scale=(kw, kh)` (off by default):** line-mode dilation sized in median word heights
+  instead of pixels (`dilate_w`/`dilate_h`).
+- **`split_tall=r` (off by default):** in line mode, a merged blob taller than r times the
+  height of its words is cut along its low-ink rows (`detect.split_tall_lines`). On tightly set
+  pages, neighbouring lines touch before any dilation, so dilation size alone cannot keep them apart.
+- **`xy_cut_args={"ink_check": True}` (off by default):** the column split refuses a gutter whose
+  lines are mostly inked across its width: a table of contents' dotted leaders, which the
+  detector does not box. A blank gutter or one with a thin rule is unaffected.
 - `detect.py`: `det_prob_map`, `boxes_from_mask` and `dilate_mask` split out of `detect_words`
   (same output). Result `meta` gains `n_blocks` and `rotated_180`; each line gains `block`.
 
