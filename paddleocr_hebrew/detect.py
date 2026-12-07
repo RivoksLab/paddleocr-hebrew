@@ -64,22 +64,17 @@ def _unclip_contour(cnt, ratio=1.3):
     return np.array(expanded[0])
 
 
-def detect_words(img_bgr, det_sess, det_inp, thresh=0.40, unclip_ratio=1.3,
-                 min_area=3, min_wh=6, max_side=960, dilate_w=0, dilate_h=0):
-    """Return a list of (x1, y1, x2, y2) boxes in original image coordinates.
-
-    dilate_w/dilate_h > 0 -> line-mode (merge words on a baseline into a line).
-    """
+def det_prob_map(img_bgr, det_sess, det_inp, max_side=960):
+    """Run the detector; return (probability map of the resized page, scale to original)."""
     pad, scale, valid_h, valid_w = _resize_for_det(img_bgr, max_side)
-    arr = _normalize_for_det(pad)
-    out = det_sess.run(None, {det_inp: arr})[0]
-    prob = out[0, 0, :valid_h, :valid_w]
-    mask = (prob > thresh).astype(np.uint8) * 255
+    out = det_sess.run(None, {det_inp: _normalize_for_det(pad)})[0]
+    return out[0, 0, :valid_h, :valid_w], scale
 
-    if dilate_w > 0 or dilate_h > 0:
-        k = cv2.getStructuringElement(cv2.MORPH_RECT, (max(1, dilate_w), max(1, dilate_h)))
-        mask = cv2.dilate(mask, k, iterations=1)
 
+def boxes_from_mask(mask, scale, unclip_ratio=1.3, min_area=3, min_wh=6, offset=(0, 0)):
+    """Contours of a binary mask (detector scale) -> unclipped (x1, y1, x2, y2) boxes in original image
+    coordinates. `offset` is the mask's top-left corner in the full detector-scale map."""
+    ox, oy = offset
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     bboxes = []
     for cnt in contours:
@@ -91,9 +86,28 @@ def detect_words(img_bgr, det_sess, det_inp, thresh=0.40, unclip_ratio=1.3,
         x, y, w, h = cv2.boundingRect(unclipped)
         if w < min_wh or h < min_wh:
             continue
+        x += ox; y += oy
         bboxes.append((int(x / scale), int(y / scale),
                        int((x + w) / scale), int((y + h) / scale)))
     return bboxes
+
+
+def dilate_mask(mask, dilate_w=0, dilate_h=0):
+    if dilate_w > 0 or dilate_h > 0:
+        k = cv2.getStructuringElement(cv2.MORPH_RECT, (max(1, dilate_w), max(1, dilate_h)))
+        mask = cv2.dilate(mask, k, iterations=1)
+    return mask
+
+
+def detect_words(img_bgr, det_sess, det_inp, thresh=0.40, unclip_ratio=1.3,
+                 min_area=3, min_wh=6, max_side=960, dilate_w=0, dilate_h=0):
+    """Return a list of (x1, y1, x2, y2) boxes in original image coordinates.
+
+    dilate_w/dilate_h > 0 -> line-mode (merge words on a baseline into a line).
+    """
+    prob, scale = det_prob_map(img_bgr, det_sess, det_inp, max_side)
+    mask = dilate_mask((prob > thresh).astype(np.uint8) * 255, dilate_w, dilate_h)
+    return boxes_from_mask(mask, scale, unclip_ratio, min_area, min_wh)
 
 
 def crop_bbox(img_bgr, bbox, pad=0):

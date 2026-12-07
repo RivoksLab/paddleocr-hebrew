@@ -23,7 +23,8 @@ import os
 import cv2
 import numpy as np
 
-from .detect import crop_bbox, detect_words
+from .detect import boxes_from_mask, crop_bbox, det_prob_map, dilate_mask
+from .layout import is_upside_down, raw_boxes, xy_cut
 from .heb_postprocess import cluster_rows, fix_geresh_yod_text, order_row, row_directions, post_process
 from .plan_e_rec import PlanECascade, default_providers
 
@@ -92,8 +93,9 @@ class HebrewOCR:
                  providers=None,
                  det_thresh=0.40, det_unclip=1.3, det_max_side=1280,
                  dilate_w=0, dilate_h=0,
-                 conf_threshold=0.50, split_long=80,
-                 gershayim=True, geresh_yod=True):
+                 conf_threshold=0.50, split_long=80, nrtr_on_empty=False,
+                 gershayim=True, geresh_yod=True,
+                 columns=False, orientation=False, xy_cut_args=None):
         import onnxruntime as ort
         prov = providers or default_providers()
 
@@ -104,7 +106,8 @@ class HebrewOCR:
         self.det_inp = self.det_sess.get_inputs()[0].name
         self.rec = PlanECascade(mp(ctc), mp(nrtr_encoder), mp(nrtr_decstep),
                                 mp(charset), conf_threshold=conf_threshold,
-                                providers=prov, split_long=split_long)
+                                providers=prov, split_long=split_long,
+                                nrtr_on_empty=nrtr_on_empty)
         self.det_thresh = det_thresh
         self.det_unclip = det_unclip
         self.det_max_side = det_max_side
@@ -112,6 +115,12 @@ class HebrewOCR:
         self.dilate_h = dilate_h
         self.gershayim = gershayim
         self.geresh_yod = geresh_yod
+        # columns: split the page into blocks (layout.xy_cut) and build lines inside each block;
+        # orientation: turn the page 180 degrees first when its words read better that way.
+        # Both off by default (experimental, 7 Dec 2026).
+        self.columns = columns
+        self.orientation = orientation
+        self.xy_cut_args = dict(xy_cut_args or {})
 
     def read(self, path, *, page=1, dpi=150, rec_mode="cascade"):
         """Recognize one image or PDF page. Returns {lines, words, meta}."""
@@ -120,39 +129,58 @@ class HebrewOCR:
 
     def read_array(self, img_bgr, *, rec_mode="cascade"):
         """Recognize an in-memory BGR image array."""
-        bboxes = detect_words(img_bgr, self.det_sess, self.det_inp,
-                              thresh=self.det_thresh, unclip_ratio=self.det_unclip,
-                              max_side=self.det_max_side,
-                              dilate_w=self.dilate_w, dilate_h=self.dilate_h)
-        crops, keep = [], []
-        for bb in bboxes:
-            c = crop_bbox(img_bgr, bb)
-            if c is not None:
-                crops.append(c)
-                keep.append(bb)
+        prob, scale = det_prob_map(img_bgr, self.det_sess, self.det_inp, self.det_max_side)
+        mask = (prob > self.det_thresh).astype(np.uint8) * 255
+        rotated = False
+        if self.orientation:
+            words0 = boxes_from_mask(mask, scale, self.det_unclip)
+            if is_upside_down(img_bgr, words0, self.rec):
+                img_bgr = cv2.rotate(img_bgr, cv2.ROTATE_180)
+                rotated = True
+                prob, scale = det_prob_map(img_bgr, self.det_sess, self.det_inp, self.det_max_side)
+                mask = (prob > self.det_thresh).astype(np.uint8) * 255
+        H, W = mask.shape
+        regions = (xy_cut(raw_boxes(mask), W, H, **self.xy_cut_args) if self.columns
+                   else [(0, 0, W, H)])
+
+        # boxes per region (dilation, if any, stays inside the region)
+        crops, keep, region_of = [], [], []
+        for ri, (x1, y1, x2, y2) in enumerate(regions):
+            sub = dilate_mask(np.ascontiguousarray(mask[y1:y2, x1:x2]), self.dilate_w, self.dilate_h)
+            for bb in boxes_from_mask(sub, scale, self.det_unclip, offset=(x1, y1)):
+                c = crop_bbox(img_bgr, bb)
+                if c is not None:
+                    crops.append(c)
+                    keep.append(bb)
+                    region_of.append(ri)
         preds = self.rec.rec_crops(crops, mode=rec_mode)
 
-        words = []
-        for bb, txt in zip(keep, preds):
+        words, word_region = [], []
+        for bb, txt, ri in zip(keep, preds, region_of):
             if self.gershayim:
                 txt = post_process(txt)
             if txt.strip():
                 words.append({"bbox": list(bb), "text": txt})
+                word_region.append(ri)
 
-        # assemble lines in reading order (logical Unicode order)
+        # assemble lines in reading order (logical Unicode order), region by region
         lines = []
-        rows = cluster_rows(words)
-        for row, direction in zip(rows, row_directions(rows)):
-            ordered = order_row(row, direction)
-            text = " ".join(w["text"] for w in ordered).strip()
-            if self.geresh_yod:
-                text = fix_geresh_yod_text(text)
-            if not text:
+        for ri in range(len(regions)):
+            rwords = [w for w, r in zip(words, word_region) if r == ri]
+            if not rwords:
                 continue
-            xs1 = min(w["bbox"][0] for w in ordered); ys1 = min(w["bbox"][1] for w in ordered)
-            xs2 = max(w["bbox"][2] for w in ordered); ys2 = max(w["bbox"][3] for w in ordered)
-            lines.append({"text": text, "bbox": [xs1, ys1, xs2, ys2],
-                          "n_words": len(ordered)})
+            rows = cluster_rows(rwords)
+            for row, direction in zip(rows, row_directions(rows)):
+                ordered = order_row(row, direction)
+                text = " ".join(w["text"] for w in ordered).strip()
+                if self.geresh_yod:
+                    text = fix_geresh_yod_text(text)
+                if not text:
+                    continue
+                xs1 = min(w["bbox"][0] for w in ordered); ys1 = min(w["bbox"][1] for w in ordered)
+                xs2 = max(w["bbox"][2] for w in ordered); ys2 = max(w["bbox"][3] for w in ordered)
+                lines.append({"text": text, "bbox": [xs1, ys1, xs2, ys2],
+                              "n_words": len(ordered), "block": ri})
 
         return {
             "lines": lines,
@@ -162,5 +190,7 @@ class HebrewOCR:
                 "n_lines": len(lines),
                 "n_nrtr_fallback": self.rec.last_n_fallback,
                 "rec_mode": rec_mode,
+                "n_blocks": len(regions),
+                "rotated_180": rotated,
             },
         }

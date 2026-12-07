@@ -146,6 +146,17 @@ place on longer ones. The recognizer now cuts such crops at the emptiest column 
 middle, reads both halves and joins them. This only affects `line`; word crops are never
 that long. To turn it off: `HebrewOCR.line(models_dir, split_long=0)`.
 
+Unreleased (branch `layout-columns-orientation`):
+
+- **Empty crops stay empty.** A crop the fast reader reads as nothing (a speck, a comma, a
+  ruled line) is no longer sent to the attention reader, which used to make up text for it.
+  `nrtr_on_empty=True` restores the old behaviour.
+- **Columns, off by default.** `HebrewOCR.word(models_dir, columns=True)` splits the page
+  into blocks along column gutters and wide gaps (right column first), and builds lines
+  inside each block, so two columns at the same height are no longer read as one row.
+- **Upside-down pages, off by default.** `orientation=True` turns a page 180 degrees
+  before reading it when its words read clearly better that way.
+
 How the decoder runs on ONNX alone (exporting the attention loop as two graphs and driving
 it from Python) is written up in
 [docs/techniques.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/techniques.md).
