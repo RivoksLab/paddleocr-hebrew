@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased (local branch layout-columns-orientation, 7 Dec 2026)
+
+- **A crop the CTC head reads as nothing stays empty.** It used to go to NRTR (its confidence is
+  0), which then made up text for specks, commas and ruled lines: on old-book scans, English
+  phrases such as "Children's Nationwide" on pages with no Latin. New `nrtr_on_empty` argument on
+  `HebrewOCR` and `PlanECascade` (default False; True restores the old behaviour). On 1,861 real
+  line crops the CTC head is empty on one.
+- **`columns=True` (off by default):** the page is split into blocks along column gutters and wide
+  gaps (`layout.xy_cut`, on the word detector's own boxes; right column first), and lines are
+  built inside each block, so two columns at the same height no longer merge into one row.
+  Line-mode dilation (`dilate_w`/`dilate_h`) stays inside a block.
+- **`orientation=True` (off by default):** a page whose words read with clearly higher CTC
+  confidence turned 180 degrees is turned before reading (`layout.is_upside_down`).
+- `detect.py`: `det_prob_map`, `boxes_from_mask` and `dilate_mask` split out of `detect_words`
+  (same output). Result `meta` gains `n_blocks` and `rotated_180`; each line gains `block`.
+
 ## 0.1.2
 
 - **Long lines are cut in two before NRTR reads them.** NRTR was trained on lines of up to

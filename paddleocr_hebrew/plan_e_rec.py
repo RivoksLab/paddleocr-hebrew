@@ -27,6 +27,11 @@ text is `split_long` (80) characters or more, the crop is cut at the emptiest
 column in its middle 30-70%, each half is read on its own (cut again if still
 long, up to 3 levels), and the texts are joined in reading order. Word-level
 crops are never that long, so only line-level reading is affected.
+
+Empty CTC output: a crop the CTC head reads as nothing (a speck, a comma, a ruled line) has
+confidence 0 and used to go to NRTR, which then made up text for it (on old-book scans: English
+phrases on pages with no Latin). In 'cascade' mode such a crop now stays empty;
+`nrtr_on_empty=True` restores the old behaviour.
 """
 import re
 from collections import defaultdict
@@ -102,7 +107,7 @@ class PlanECascade:
 
     def __init__(self, ctc_onnx, enc_onnx, dec_onnx, dict_path,
                  conf_threshold=0.50, max_w=1280, maxlen=100,
-                 batch_size=16, providers=None, split_long=80):
+                 batch_size=16, providers=None, split_long=80, nrtr_on_empty=False):
         prov = providers or default_providers()
         self.ctc = ort.InferenceSession(ctc_onnx, providers=prov)
         self.enc = ort.InferenceSession(enc_onnx, providers=prov)
@@ -122,6 +127,10 @@ class PlanECascade:
         # cut crops whose CTC text has this many characters or more before NRTR reads them
         # (0 or None: never cut; see the module docstring)
         self.split_long = split_long
+        # a crop the CTC head reads as nothing (a speck, a comma, a rule, a sliver) stays empty in
+        # 'cascade' mode instead of going to NRTR, which makes up text for it ("Children's
+        # Nationwide"); True restores the old behaviour (7 Dec 2026)
+        self.nrtr_on_empty = nrtr_on_empty
         self.last_n_fallback = 0
         self.last_n_split = 0
 
@@ -223,7 +232,9 @@ class PlanECascade:
                         if mode == "nrtr":
                             continue
                         # mode 'ctc': keep CTC always; 'cascade': gate to NRTR on script/conf
-                        if mode == "cascade" and (conf < self.conf_threshold or bool(_LTR.search(text))):
+                        if mode == "cascade" and not text.strip() and not self.nrtr_on_empty:
+                            preds[k] = text
+                        elif mode == "cascade" and (conf < self.conf_threshold or bool(_LTR.search(text))):
                             fallback.append(k)
                         else:
                             preds[k] = text
