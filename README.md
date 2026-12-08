@@ -156,6 +156,13 @@ Unreleased (branch `layout-columns-orientation`):
   inside each block, so two columns at the same height are no longer read as one row.
 - **Upside-down pages, off by default.** `orientation=True` turns a page 180 degrees
   before reading it when its words read clearly better that way.
+- **Books: `HebrewOCR.word(models_dir, layout="book")`.** One switch for printed books and
+  other column pages: column blocks, words merged into lines sized to the page's own word
+  height, and a check that keeps a table of contents' dotted leaders from being taken for a
+  column gutter. It does not check for upside-down pages; add `orientation=True` for that
+  (about one extra recognizer pass over 24 word crops per page). Arguments you pass yourself
+  win over the preset. Without `layout`, nothing changes: modern one-column pages and forms
+  read best word by word.
 
 How the decoder runs on ONNX alone (exporting the attention loop as two graphs and driving
 it from Python) is written up in

@@ -78,6 +78,32 @@ def _region_masks(mask, regions, pad_w=0, pad_h=0):
         yield ri, sub, (bx1, by1)
 
 
+# Presets for HebrewOCR.word(layout=...). "book": column blocks with the table-of-contents ink
+# check, and words merged into lines sized to the page's word height (3 word heights across,
+# 0.1 down), with merged blobs that swallowed two touching lines cut apart. Chosen on tuning pages
+# of old printed books (7-8 Dec 2026). Upside-down pages are not checked: add orientation=True
+# for scans that may be turned (it costs about one extra CTC pass over 24 crops per page).
+LAYOUTS = {
+    "book": {"columns": True, "dilate_scale": (3, 0.1), "split_tall": 1.6,
+             "xy_cut_args": {"ink_check": True}},
+}
+
+
+def _apply_layout(layout, kw):
+    """kw with the preset for `layout` filled in where the caller did not set a value."""
+    if layout is None:
+        return kw
+    if layout not in LAYOUTS:
+        raise ValueError(f"unknown layout {layout!r}; choose one of {sorted(LAYOUTS)} or None")
+    out = dict(kw)
+    for k, v in LAYOUTS[layout].items():
+        if k == "xy_cut_args" and out.get(k) is not None:
+            out[k] = {**v, **out[k]}
+        elif k not in out:
+            out[k] = dict(v) if isinstance(v, dict) else v
+    return out
+
+
 class HebrewOCR:
     """End-to-end Hebrew page OCR: DBNet detector + Plan-E cascade recognizer.
 
@@ -95,8 +121,14 @@ class HebrewOCR:
     """
 
     @classmethod
-    def word(cls, models_dir, **kw):
-        """Flagship word-level pipeline (the default; recommended)."""
+    def word(cls, models_dir, layout=None, **kw):
+        """Flagship word-level pipeline (the default; recommended).
+
+        layout="book": settings for printed books and other column pages (see LAYOUTS). Arguments
+        you pass yourself win over the preset. The default (None) reads word by word with no
+        column split, which suits modern one-column pages and forms.
+        """
+        kw = _apply_layout(layout, kw)
         kw.setdefault("det", "word-det/det.onnx")
         kw.setdefault("det_thresh", 0.40)
         kw.setdefault("det_unclip", 1.3)

@@ -152,5 +152,38 @@ class SplitTallLines(unittest.TestCase):
         self.assertTrue(np.array_equal(split_tall_lines(d, m), d))
 
 
+class LayoutPreset(unittest.TestCase):
+    def test_none_leaves_arguments_alone(self):
+        from paddleocr_hebrew.pipeline import _apply_layout
+        self.assertEqual(_apply_layout(None, {"columns": False}), {"columns": False})
+
+    def test_book_fills_defaults(self):
+        from paddleocr_hebrew.pipeline import _apply_layout
+        kw = _apply_layout("book", {})
+        self.assertTrue(kw["columns"])
+        self.assertEqual(kw["dilate_scale"], (3, 0.1))
+        self.assertEqual(kw["split_tall"], 1.6)
+        self.assertEqual(kw["xy_cut_args"], {"ink_check": True})
+        self.assertNotIn("orientation", kw)
+
+    def test_caller_wins(self):
+        from paddleocr_hebrew.pipeline import _apply_layout
+        kw = _apply_layout("book", {"columns": False, "xy_cut_args": {"v_gap": 2.0}})
+        self.assertFalse(kw["columns"])
+        self.assertEqual(kw["xy_cut_args"], {"ink_check": True, "v_gap": 2.0})
+        kw = _apply_layout("book", {"xy_cut_args": {"ink_check": False}})
+        self.assertEqual(kw["xy_cut_args"], {"ink_check": False})
+
+    def test_preset_not_shared(self):
+        from paddleocr_hebrew.pipeline import LAYOUTS, _apply_layout
+        _apply_layout("book", {})["xy_cut_args"]["ink_check"] = False
+        self.assertTrue(LAYOUTS["book"]["xy_cut_args"]["ink_check"])
+
+    def test_unknown_layout(self):
+        from paddleocr_hebrew.pipeline import _apply_layout
+        with self.assertRaises(ValueError):
+            _apply_layout("newspaper", {})
+
+
 if __name__ == "__main__":
     unittest.main()

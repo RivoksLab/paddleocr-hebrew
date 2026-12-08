@@ -24,6 +24,11 @@
 - **`xy_cut_args={"ink_check": True}` (off by default):** the column split refuses a gutter whose
   lines are mostly inked across its width: a table of contents' dotted leaders, which the
   detector does not box. A blank gutter or one with a thin rule is unaffected.
+- **`HebrewOCR.word(models_dir, layout="book")`:** a preset (`pipeline.LAYOUTS`) that turns on
+  `columns`, `dilate_scale=(3, 0.1)`, `split_tall=1.6` and the ink check together. Chosen on
+  tuning pages of old printed books; held-out books gain, modern one-column pages do not, so the
+  plain default stays word by word. `orientation` is not part of it. Arguments passed explicitly
+  win over the preset; an unknown layout raises ValueError.
 - `detect.py`: `det_prob_map`, `boxes_from_mask` and `dilate_mask` split out of `detect_words`
   (same output). Result `meta` gains `n_blocks` and `rotated_180`; each line gains `block`.
 
