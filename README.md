@@ -10,7 +10,7 @@ and for lines that mix Hebrew with English words and numbers.
 
 It is for developers who need Hebrew text out of documents in their own software. It runs
 on ONNX Runtime alone (CPU, CUDA or Jetson, no PaddlePaddle needed), and the code and
-models are Apache-2.0, so you can use it in commercial work.
+model files are released under Apache-2.0. The training data of the 0.1.x models was not fully recorded, so we can't list every source behind them.
 
 On 71 real Hebrew pages from our own test set, the default pipeline made about half the
 character errors of Tesseract: 7.56% against 14.20%. These are our own measurements, not
@@ -237,7 +237,7 @@ We're happy to help.
 
 [Rivok Labs](https://rivoklabs.com/?ref=readme-paddleocr) builds computational intelligence and automation tools,
 with a focus on Hebrew and other right-to-left languages that mainstream tools handle badly.
-We released this because there was no open-source Hebrew OCR with a commercial-friendly
+We released this because there was no open-source Hebrew OCR with a permissive
 licence that held up on real documents. If it is useful to you, or if it fails on your
 documents, we would like to hear about it.
 
@@ -260,7 +260,7 @@ That DOI always resolves to the latest release. To cite this exact version, use
 
 ## License
 
-Apache-2.0 (code and model weights). The recognizers are fine-tuned from PaddleOCR models
+Apache-2.0 (code and model weights). The training data of the 0.1.x models was not fully recorded, so we can't list every source behind them. The recognizers are fine-tuned from PaddleOCR models
 (also Apache-2.0); see [NOTICE](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/NOTICE)
 and [LICENSE](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/LICENSE). If you use
 it, a credit or a link back to this repository is appreciated.
