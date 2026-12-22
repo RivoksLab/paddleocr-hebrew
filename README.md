@@ -219,6 +219,9 @@ errors are around 26% and 12%, ours around 3%
   household paperwork ledger that runs at home.
 - [LumineCapture](https://github.com/Netflate/LumineCapture) by Netflate: a fast, lightweight
   Wayland screenshot tool. Since v0.5.0 (28 Nov 2026) it reads Hebrew with these models.
+- [pdf-to-csv-table-extractor](https://github.com/vitali84/pdf-to-csv-table-extactor) by vitali84:
+  a local Python library and command-line tool that turns tables in PDFs and images into CSV
+  files. Its built-in Hebrew reader is one of these models.
 
 Using paddleocr-hebrew in a project or product? We'd love to hear about it:
 [ronen@rivoklabs.com](mailto:ronen@rivoklabs.com), or open an issue, and we'll add it here.
