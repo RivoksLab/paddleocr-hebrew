@@ -5,8 +5,8 @@ handful of results that changed how we build Hebrew OCR. Negative results are tr
 first-class here: several of the most useful things we learned were dead ends that saved
 everyone who comes after us the same spend.
 
-Every number below is measured, BiDi-normalized, and reproducible from the eval harness
-(see [`../eval/run_eval.md`](../eval/run_eval.md) and [`../eval/EVAL_RESULTS.md`](../eval/EVAL_RESULTS.md)).
+Every number below is measured and BiDi-normalized
+(see [`../eval/EVAL_RESULTS.md`](../eval/EVAL_RESULTS.md)).
 All of it is **in-house evaluation on our own test sets** — vendor-reported, not
 independently verified.
 

@@ -22,8 +22,6 @@ map of what is easy to contribute and what is not.
 - **Retraining or new model weights.** The training weights (`.pdparams`), the training
   configs and the benchmark harness are not published, and training did not run on
   commodity hardware. We cannot review or reproduce a training PR.
-- **Reproducing our benchmark.** See [`eval/run_eval.md`](eval/run_eval.md) — the harness
-  is not shipped. Please do not open PRs that assume it is.
 
 ## Before you open a PR
 

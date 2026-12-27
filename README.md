@@ -10,7 +10,7 @@ and for lines that mix Hebrew with English words and numbers.
 
 It is for developers who need Hebrew text out of documents in their own software. It runs
 on ONNX Runtime alone (CPU, CUDA or Jetson, no PaddlePaddle needed), and the code and
-model files are released under Apache-2.0. The training data of the 0.1.x models was not fully recorded, so we can't list every source behind them.
+model files are released under Apache-2.0.
 
 On 71 real Hebrew pages from our own test set, the default pipeline made about half the
 character errors of Tesseract: 7.56% against 14.20%. These are our own measurements, not
@@ -202,7 +202,7 @@ errors are around 26% and 12%, ours around 3%
 - [docs/charset.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/charset.md): the 120-char charset and the logical-order rule
 - [docs/techniques.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/techniques.md): split-ONNX host loop, CTC against attention, sliding window, the cascade
 - [docs/FINDINGS.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/docs/FINDINGS.md): what we learned, including what didn't work
-- [eval/EVAL_RESULTS.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/eval/EVAL_RESULTS.md) and [eval/run_eval.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/eval/run_eval.md): the benchmark results and how the numbers were produced (the scripts and real test data are not published)
+- [eval/EVAL_RESULTS.md](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/eval/EVAL_RESULTS.md): the benchmark results
 
 ## Used by
 
@@ -263,7 +263,7 @@ That DOI always resolves to the latest release. To cite this exact version, use
 
 ## License
 
-Apache-2.0 (code and model weights). The training data of the 0.1.x models was not fully recorded, so we can't list every source behind them. The recognizers are fine-tuned from PaddleOCR models
+Apache-2.0 (code and model weights). The recognizers are fine-tuned from PaddleOCR models
 (also Apache-2.0); see [NOTICE](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/NOTICE)
 and [LICENSE](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/LICENSE). If you use
 it, a credit or a link back to this repository is appreciated.
