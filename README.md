@@ -1,11 +1,11 @@
 # paddleocr-hebrew
 
-> **This branch keeps version 0.1**, for projects that use `HebrewOCR`. New work is on
+> **This branch keeps v1** (package versions 0.1.x), for projects that use `HebrewOCR`. New work is on
 > [main](https://github.com/RivoksLab/paddleocr-hebrew).
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22163990.svg)](https://doi.org/10.5281/zenodo.22163990)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/RivoksLab/paddleocr-hebrew/blob/main/LICENSE)
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RivoksLab/paddleocr-hebrew/blob/v0.1/examples/colab_quickstart.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RivoksLab/paddleocr-hebrew/blob/v1/examples/colab_quickstart.ipynb)
 
 paddleocr-hebrew reads Hebrew text from scanned pages, photos and PDFs. It was made for
 the documents people actually deal with, such as receipts, menus, invoices and forms,
@@ -21,7 +21,7 @@ independently verified ([full results](https://github.com/RivoksLab/paddleocr-he
 
 ## Try it
 
-Nothing to install: the [Colab notebook](https://colab.research.google.com/github/RivoksLab/paddleocr-hebrew/blob/v0.1/examples/colab_quickstart.ipynb)
+Nothing to install: the [Colab notebook](https://colab.research.google.com/github/RivoksLab/paddleocr-hebrew/blob/v1/examples/colab_quickstart.ipynb)
 runs the whole pipeline on a free CPU runtime. Read the sample page, then upload your own.
 
 Or from PyPI (Python 3.9 or later; developed and tested on 3.11):
