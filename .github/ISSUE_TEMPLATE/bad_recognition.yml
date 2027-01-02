@@ -25,19 +25,19 @@ body:
   - type: dropdown
     id: pipeline
     attributes:
-      label: Pipeline
-      options: ["word (default)", "line", "not sure"]
+      label: How did you call it
+      options: ["read (a whole page)", "read_line (one line)", "v1 (package versions 0.1.x)", "not sure"]
     validations: { required: true }
   - type: input
     id: models
     attributes:
-      label: Which recogniser
-      placeholder: "server-svtrv2 (default), mobile-word, server-v5, ..."
+      label: Package version
+      placeholder: "2.0.0"
   - type: textarea
     id: doctype
     attributes:
       label: Document type
-      placeholder: "thermal receipt / menu / invoice / academic scan / handwriting / ..."
+      placeholder: "letter / form / menu / invoice / phone photo / ..."
   - type: checkboxes
     id: bilingual
     attributes:

@@ -1,16 +1,17 @@
 cff-version: 1.2.0
-title: "paddleocr-hebrew: production Hebrew OCR with a script-gated CTC/attention cascade"
+title: "PaddleOCR Hebrew"
 message: "If you use these models or the findings, please cite this repository."
 type: software
 authors:
   - name: "Rivok Labs"
     website: "https://rivoklabs.com"
-doi: "10.5281/zenodo.22163990"
 repository-code: "https://github.com/RivoksLab/paddleocr-hebrew"
-url: "https://huggingface.co/Rivok/paddleocr-hebrew"
-license: Apache-2.0
-version: "0.1.2"
-date-released: "2026-11-16"
+url: "https://huggingface.co/Rivok/paddleocr-hebrew-v2"
+license:                # code: Apache-2.0; the Hebrew reader: CC-BY-4.0
+  - Apache-2.0
+  - CC-BY-4.0
+version: "2.0.0"
+date-released: "2027-01-02"
 keywords:
   - Hebrew
   - OCR
@@ -18,16 +19,11 @@ keywords:
   - right-to-left
   - bidirectional text
   - BiDi
-  - CTC
-  - attention decoder
-  - SVTRv2
   - PaddleOCR
   - ONNX
 abstract: >-
-  A family of Hebrew OCR models finetuned from PaddleOCR, released as ONNX under
-  Apache-2.0, together with a runnable page pipeline. The central finding is that a
-  monotonic CTC decoder blank-collapses Latin and digit runs embedded inside
-  right-to-left Hebrew, deleting them entirely rather than misreading them, while an
-  attention decoder on the same backbone reads them natively. The release deploys this
-  as a confidence- and script-gated CTC-to-attention cascade, obtaining attention-level
-  quality on mixed-script text at approximately CTC latency.
+  A Hebrew OCR model and a page reader for PDFs, scans and phone photos, including lines
+  that mix Hebrew with English and numbers. The reader starts from PaddleOCR's PP-OCRv6
+  tiny recognizer and was trained on drawn Hebrew lines and on photographs of our own
+  printed pages. Lines are found with PaddleOCR's PP-OCRv5 mobile detector. Runs on ONNX
+  Runtime.

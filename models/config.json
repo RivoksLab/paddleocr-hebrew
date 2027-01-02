@@ -1,0 +1,48 @@
+{
+  "name": "PaddleOCR Hebrew v2",
+  "version": "2.0.0",
+  "homepage": "https://github.com/RivoksLab/paddleocr-hebrew",
+  "description": "Finds and reads the lines of modern printed Hebrew pages, with English and numbers. The Python package paddleocr-hebrew (version 2) does all the steps below.",
+  "files": {
+    "line-det.onnx": {
+      "role": "line finder",
+      "license": "apache-2.0",
+      "origin": "PaddleOCR PP-OCRv5_mobile_det, unchanged"
+    },
+    "rec.onnx": {
+      "role": "line reader",
+      "license": "cc-by-4.0",
+      "origin": "started from PaddleOCR PP-OCRv6_tiny_rec; changed by Rivok Labs, including a new 185-character output and training on Hebrew lines"
+    },
+    "charset.txt": {
+      "role": "the 185 characters of rec.onnx",
+      "license": "cc-by-4.0"
+    }
+  },
+  "recognizer": {
+    "file": "rec.onnx",
+    "charset": "charset.txt",
+    "input": {
+      "shape": [
+        "N",
+        3,
+        48,
+        "W"
+      ],
+      "color": "BGR",
+      "normalize": "x / 127.5 - 1",
+      "width": "keep the aspect ratio at height 48; pad right with white to a multiple of 16; 32 to 1280"
+    },
+    "output": {
+      "shape": [
+        "N",
+        "T",
+        187
+      ],
+      "classes": "0 = blank, 1-185 = the lines of charset.txt in order, 186 = space",
+      "decode": "greedy CTC: argmax per step, merge repeats, drop blanks"
+    },
+    "text_order": "print order, left to right; the package turns it into logical (Unicode) order",
+    "long_lines": "the package cuts a line wider than 25 times its height, at gaps between words"
+  }
+}

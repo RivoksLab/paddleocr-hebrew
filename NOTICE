@@ -1,18 +1,37 @@
 paddleocr-hebrew
 Copyright 2026 Rivok Labs
 
-This product includes model weights that were fine-tuned from pre-trained
-models released by the PaddleOCR project (https://github.com/PaddlePaddle/PaddleOCR),
-which are licensed under the Apache License, Version 2.0.
+Two licences apply. The Python package holds the code only; the weights are separate files:
 
-Base models the recognizers/detectors were derived from:
-  - PP-OCRv5 mobile/server detection (DBNet, PPLCNetV3)
-  - PP-OCRv5 server/mobile recognition (PPHGNetV2-B4, PPLCNetV3)
-  - PP-OCRv6 medium recognition (PPLCNetV4)
-  - SVTRv2 recognition (SVTR_HGNet, CTC + NRTR MultiHead)
+  - Code in this repository: Apache License, Version 2.0 (see LICENSE).
+  - The Hebrew recognizer weights of version 2 (rec.onnx) and their character list
+    (charset.txt): Creative Commons Attribution 4.0 International (CC BY 4.0),
+    https://creativecommons.org/licenses/by/4.0/ (full text in
+    LICENSE-CC-BY-4.0 in the repository)
+    Credit line, to keep with the weights and with changed versions of them:
 
-The Hebrew fine-tunes, the 120-character Hebrew charset, the inference/packaging
-code in this repository, and the split-ONNX NRTR host-loop deployment are
-original work of the paddleocr-hebrew contributors, released under Apache-2.0.
+    PaddleOCR Hebrew v2, Rivok Labs, https://github.com/RivoksLab/paddleocr-hebrew, CC BY 4.0
 
-PaddleOCR is Copyright (c) PaddlePaddle Authors, Apache License 2.0.
+    The same line is stored in the metadata of rec.onnx.
+
+This product includes work of the PaddleOCR project (https://github.com/PaddlePaddle/PaddleOCR),
+Copyright (c) PaddlePaddle Authors, licensed under the Apache License, Version 2.0:
+
+  - Line detector (line-det.onnx): PP-OCRv5_mobile_det, converted to ONNX. The weights were not
+    changed. It stays under the Apache License, Version 2.0.
+  - Recognizer (rec.onnx): started from the weights of PP-OCRv6 tiny recognition. Changed by
+    Rivok Labs, including a new 185-character output for Hebrew, training on Hebrew lines, and
+    conversion to ONNX. Parts from PP-OCRv6 tiny remain under the Apache License, Version 2.0.
+
+Rivok Labs then trained the recognizer on lines it drew and on its own photographs of its own
+printed pages. The text of these lines comes from:
+
+  - tesseract-ocr/langdata_lstm (https://github.com/tesseract-ocr/langdata_lstm), Hebrew and
+    English word lists and text, Apache License, Version 2.0;
+  - the public-domain works of Project Ben-Yehuda (https://benyehuda.org);
+  - Wikidata (https://www.wikidata.org), lists of Portuguese, French, Spanish, German and Italian
+    words with accented letters, CC0 1.0;
+  - the list of country codes of the tz database (https://www.iana.org/time-zones), public domain;
+  - numbers and signs drawn at random.
+
+Fonts were used only to draw training pictures and to print the pages we photographed. No font is distributed here.

@@ -8,8 +8,8 @@ PDF files you give it. The realistic risk surface is therefore **malicious input
 files from an untrusted source**.
 
 Only download model weights from the official
-[Hugging Face repository](https://huggingface.co/Rivok/paddleocr-hebrew) and verify
-them against the `md5sums.txt` shipped in each model folder.
+[Hugging Face repository](https://huggingface.co/Rivok/paddleocr-hebrew-v2) or this repository, and
+verify them against `SHA256SUMS`, which is next to the model files.
 
 ## Reporting a vulnerability
 

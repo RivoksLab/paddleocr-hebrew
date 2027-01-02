@@ -22,11 +22,11 @@ body:
     id: env
     attributes:
       label: OS, Python, onnxruntime version
-      placeholder: "Ubuntu 24.04, Python 3.11, onnxruntime 1.20.1 (CPU)"
+      placeholder: "Ubuntu 24.04, Python 3.12, onnxruntime 1.32"
     validations: { required: true }
   - type: checkboxes
     id: checked
     attributes:
       label: Checks
       options:
-        - label: I verified my model files against the shipped md5sums.txt
+        - label: I verified my model files against SHA256SUMS
